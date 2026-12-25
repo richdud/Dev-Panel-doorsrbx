@@ -945,12 +945,13 @@ local function dressSnowSeek(asset)
     -- Use a separate pupil so it is centered instead of relying on an off-center texture.
     local pupil = Instance.new("Part")
     pupil.Name, pupil.Shape = "CenteredPupil", Enum.PartType.Ball
-    pupil.Size = Vector3.new(width*.44,width*.48,width*.085)
+    -- Make the pupil large enough to cover the tiny original triangular mark
+    -- that is part of the eye mesh, rather than adding another tiny dot.
+    pupil.Size = Vector3.new(width*.9,width*.86,width*.11)
     pupil.Color, pupil.Material = Color3.fromRGB(18,12,14),Enum.Material.SmoothPlastic
     pupil.Massless = true
     pupil.CanTouch, pupil.CanCollide, pupil.CanQuery, pupil.CastShadow = false,false,false,false
-    -- The eye mesh's visible oval is slightly offset from its origin.
-    local pupilOffset = face*CFrame.new(width*.035,width*.025,-width*.17)
+    local pupilOffset = face*CFrame.new(0,0,-width*.17)
     pupil.CFrame = base*pupilOffset
     pupil.Parent = group
     local pupilWeld = Instance.new("Weld")
@@ -2066,10 +2067,12 @@ do
         local donor = loadRig(figureId,"FigureRig_newer")
         model = model or donor
         if not model then return end
-        -- Figure morphs keep the exact same rig setup as the original Figure.
-        -- Spawned Figure entities use the floor-grounding offset.
-        local offset = (krampus or monster) and prepare(model) or CFrame.identity
-        if not offset then
+        -- Every Figure rig needs preparation so its parts, root, and joints are
+        -- configured before the animation controller starts. Only spawned entities
+        -- and Krampus use the floor-grounding offset; player morphs keep the normal pivot.
+        local preparedOffset = prepare(model)
+        local offset = (krampus or monster) and preparedOffset or CFrame.identity
+        if not preparedOffset then
             if donor and donor ~= model then donor:Destroy() end
             model:Destroy()
             warn("[Figure] No visible body parts.")
