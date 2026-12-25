@@ -823,7 +823,6 @@ local function dressSnowSeek(asset)
     local snow = Color3.fromRGB(138,142,165)
     local eyeMesh = "rbxassetid://7221790162"
     local backingMesh = "rbxassetid://7221790094"
-    local eyeTexture = "rbxassetid://131570321822648"
     local outline = "rbxassetid://75341677098127"
     local head, oldEye, bone, upper, top, topY = nil,nil,nil,nil,nil,-math.huge
     local pieces, hidden = {}, {}
@@ -942,7 +941,22 @@ local function dressSnowSeek(asset)
     layer("SnowBacking",Vector3.new(2.094975,1.471104,.474512),Vector3.new(.012787,.064079,.136163),
         snow,Enum.Material.Snow,backingMesh,Vector3.one*.0418995)
     layer("Eye",Vector3.new(1,.566552,.191447),Vector3.new(0,0,0),
-        Color3.fromRGB(153,142,140),Enum.Material.Neon,eyeMesh,Vector3.new(.0419609,.0419609,.0693688),eyeTexture)
+        Color3.fromRGB(153,142,140),Enum.Material.Neon,eyeMesh,Vector3.new(.0419609,.0419609,.0693688))
+    -- Use a separate pupil so it is centered instead of relying on an off-center texture.
+    local pupil = Instance.new("Part")
+    pupil.Name, pupil.Shape = "CenteredPupil", Enum.PartType.Ball
+    pupil.Size = Vector3.new(width*.18,width*.22,width*.045)
+    pupil.Color, pupil.Material = Color3.fromRGB(18,12,14),Enum.Material.SmoothPlastic
+    pupil.Massless = true
+    pupil.CanTouch, pupil.CanCollide, pupil.CanQuery, pupil.CastShadow = false,false,false,false
+    local pupilOffset = face*CFrame.new(0,0,-width*.108)
+    pupil.CFrame = base*pupilOffset
+    pupil.Parent = group
+    local pupilWeld = Instance.new("Weld")
+    pupilWeld.Name, pupilWeld.Part0, pupilWeld.Part1 = "PupilMount",anchor,pupil
+    pupilWeld.C0 = anchor.CFrame:ToObjectSpace(pupil.CFrame)
+    pupilWeld.Parent = pupil
+    joints[pupilWeld] = pupilOffset
     layer("Veins",Vector3.new(2.610818,2.536993,.00673),Vector3.new(-.050725,.043981,.130976),
         snow,Enum.Material.SmoothPlastic,nil,nil,outline)
     if useBone then
@@ -1919,6 +1933,34 @@ do
         if p and p:IsA("BasePart") then return p end
     end
 
+    local function recolorFigure(model, variant)
+        local palettes = {
+            ["Noob Figure"] = {Skin=Color3.fromRGB(245,205,48),Torso=Color3.fromRGB(13,105,172),Legs=Color3.fromRGB(75,151,75)},
+            ["John Doe Figure"] = {Skin=Color3.fromRGB(255,222,120),Torso=Color3.fromRGB(245,205,48),Legs=Color3.fromRGB(13,105,172)},
+        }
+        local palette = palettes[variant]
+        if not palette then return end
+        for _, obj in ipairs(model:GetDescendants()) do
+            if not obj:IsA("BasePart") then continue end
+            local ownName = obj.Name:lower():gsub("[^%w]","")
+            if ownName:find("eye",1,true) or ownName:find("tooth",1,true) or ownName:find("teeth",1,true)
+                or ownName:find("mouth",1,true) or ownName:find("hitbox",1,true) or ownName:find("root",1,true) then continue end
+            local node, category = obj, nil
+            while node and node ~= model do
+                local key = node.Name:lower():gsub("[^%w]","")
+                if key == "head" or key == "neck" or key:find("arm",1,true) or key:find("hand",1,true) then
+                    category = "Skin" break
+                elseif key:find("torso",1,true) or key == "body" or key == "chest" then
+                    category = "Torso" break
+                elseif key:find("leg",1,true) or key:find("foot",1,true) then
+                    category = "Legs" break
+                end
+                node = node.Parent
+            end
+            if category then obj.Color = palette[category] end
+        end
+    end
+
     local function prepare(model)
         local root = part(model,"HumanoidRootPart") or part(model,"RootPart") or model.PrimaryPart or part(model,"Head")
             or model:FindFirstChildWhichIsA("BasePart",true)
@@ -2537,18 +2579,21 @@ do
         end
         return update,off
     end
-    function FigureRigs.spawn()
+    function FigureRigs.spawn(variant)
+        local krampus = variant == nil or variant == "Krampus Figure"
+        local variantName = variant or "Krampus Figure"
         local player = Players.LocalPlayer
         local character = player.Character
         local root = character and character:FindFirstChild("HumanoidRootPart")
         local hum = character and character:FindFirstChildOfClass("Humanoid")
         if not root or not hum or hum.Health <= 0 then return end
         local ticket = generation
-        local rig = FigureRigs.load(true,true)
+        local rig = FigureRigs.load(krampus,true)
         if not rig then return end
         local model = rig.model
         if ticket ~= generation or player.Character ~= character or not root.Parent or hum.Health <= 0 then model:Destroy() return end
-        model.Name = "Krampus Figure (Local)"
+        if not krampus then recolorFigure(model,variantName) end
+        model.Name = variantName .. " (Local)"
         local function feet()
             local leg = hum.RigType == Enum.HumanoidRigType.R6 and character:FindFirstChild("Left Leg")
             return root.Position - Vector3.yAxis * (root.Size.Y*.5 + hum.HipHeight + (leg and leg.Size.Y or 0))
@@ -2609,7 +2654,7 @@ do
             end
             if pos then break end
         end
-        if not pos then model:Destroy() warn("[Krampus] No clear floor nearby.") return end
+        if not pos then model:Destroy() warn("["..variantName.."] No clear floor nearby.") return end
         local facing = planar(start-pos).Unit
         -- Read the game's own crouch toggle, including controller and touch input.
         local input = game:GetService("UserInputService")
@@ -2739,7 +2784,13 @@ do
         end
         model:PivotTo(CFrame.lookAt(pos,pos+facing) * rig.offset)
         rig.start()
-        local scan, lightOff = krampusFlashlight(rig,character,root,walls)
+        local scan, lightOff
+        if krampus then
+            scan, lightOff = krampusFlashlight(rig,character,root,walls)
+        else
+            scan = function() return false,false,false end
+            lightOff = function() end
+        end
         local scanAlerted = false
         local stopHearing = listenForFurniture(model,function(point)
             pendingNoise = point
@@ -2760,7 +2811,7 @@ do
             hum.Health = 0
             local ok, err = pcall(playKrampusKill,rig,character,walls)
             if not ok then
-                warn("[Krampus] Catch:",err)
+                warn("["..variantName.."] Catch:",err)
                 remove()
             end
         end
@@ -2913,9 +2964,9 @@ do
 end
 
 local v11 = if game.GameId == 3833818265 then {
-    "Rush", "Ambush", "Figure", "Krampus Figure", "Grumble", "Seek", "Snow Seek", "Honcho", "Drakobloxxers", "Eyes", "Jack", "Dread", "Giggle", "Gloombats", "Blitz", "Lookman", "Creak", "Jeff The Killer", "Sally", "Surge (FAKE)", "Surge", "Bramble", "Groundskeeper", "Monument", "Alma", "Drone", "Drone Stampede", "Teller", "Stem", "Bash", "Seek Sludge", "Scribbles", "A-90", "DELETE ALL"
+    "Rush", "Ambush", "Figure", "Krampus Figure", "John Doe Figure", "Noob Figure", "Grumble", "Seek", "Snow Seek", "Honcho", "Drakobloxxers", "Eyes", "Jack", "Dread", "Giggle", "Gloombats", "Blitz", "Lookman", "Creak", "Jeff The Killer", "Sally", "Surge (FAKE)", "Surge", "Bramble", "Groundskeeper", "Monument", "Alma", "Drone", "Drone Stampede", "Teller", "Stem", "Bash", "Seek Sludge", "Scribbles", "A-90", "DELETE ALL"
 } else {
-    "Rush", "Ambush", "Figure", "Krampus Figure", "Grumble", "Seek", "Snow Seek", "Honcho", "Drakobloxxers", "Eyes", "Jack", "Dread", "Giggle", "Gloombats", "Blitz", "Lookman", "Jeff The Killer", "Sally", "Surge (FAKE)", "Surge", "Bramble", "Groundskeeper", "Monument", "Alma", "Drone", "Drone Stampede", "Teller", "Stem", "Creak", "Noise", "Weaveling", "Socker", "Bash", "Seek Sludge", "Scribbles", "A-60", "A-120", "DELETE ALL"
+    "Rush", "Ambush", "Figure", "Krampus Figure", "John Doe Figure", "Noob Figure", "Grumble", "Seek", "Snow Seek", "Honcho", "Drakobloxxers", "Eyes", "Jack", "Dread", "Giggle", "Gloombats", "Blitz", "Lookman", "Jeff The Killer", "Sally", "Surge (FAKE)", "Surge", "Bramble", "Groundskeeper", "Monument", "Alma", "Drone", "Drone Stampede", "Teller", "Stem", "Creak", "Noise", "Weaveling", "Socker", "Bash", "Seek Sludge", "Scribbles", "A-60", "A-120", "DELETE ALL"
 }
 local v12 = CreateContainer("Entities")
 local v13 = require(InputTypes.IconContainer).new("Spawn Entities", v12, false)
@@ -2931,7 +2982,11 @@ for v14, v15 in pairs(v11) do
     elseif v15 == "Honcho" then
         v16 = v13:AddIcon(v15, v15, "Entity", v15, nil, spawnLocalHoncho, true)
     elseif v15 == "Krampus Figure" then
-        v16 = v13:AddIcon(v15, v15, "Entity", v15, nil, FigureRigs.spawn, true)
+        v16 = v13:AddIcon(v15, v15, "Entity", v15, nil, function() FigureRigs.spawn("Krampus Figure") end, true)
+    elseif v15 == "John Doe Figure" then
+        v16 = v13:AddIcon(v15, v15, "Entity", v15, nil, function() FigureRigs.spawn("John Doe Figure") end, true)
+    elseif v15 == "Noob Figure" then
+        v16 = v13:AddIcon(v15, v15, "Entity", v15, nil, function() FigureRigs.spawn("Noob Figure") end, true)
     elseif v15 == "Drakobloxxers" then
         v16 = v13:AddIcon(v15, v15, "Entity", v15, nil, spawnLocalDrakobloxxers, true)
     elseif v15 == "Seek Sludge" then
@@ -3712,7 +3767,7 @@ do
   end
 
   -- ==================== FIGURE ====================
-  local function transformIntoFigure(krampus)
+  local function transformIntoFigure(krampus, variant)
     if _G.TransformedIntoAnyMorph then return end
     local player = Players.LocalPlayer
     local char = player.Character
@@ -3722,6 +3777,7 @@ do
     _G.TransformedIntoAnyMorph = true
     local ticket = figureRequest
     local rig = FigureRigs.load(krampus)
+    if rig and variant then recolorFigure(rig.model,variant) end
     if ticket ~= figureRequest then
       if rig then rig.model:Destroy() end
       return
@@ -3732,7 +3788,11 @@ do
       return
     end
     local figureNew = trackMorphModel(rig.model)
-    if krampus then figureNew.Name = "Krampus Figure Morph" end
+    if krampus then
+      figureNew.Name = "Krampus Figure Morph"
+    elseif variant then
+      figureNew.Name = variant .. " Morph"
+    end
     local function follow()
       humanoid.HipHeight = 2.3
       if krampus then
@@ -4747,6 +4807,8 @@ do
 
   MorphActions.Figure = transformIntoFigure
   MorphActions["Krampus Figure"] = function() transformIntoFigure(true) end
+  MorphActions["John Doe Figure"] = function() transformIntoFigure(false,"John Doe Figure") end
+  MorphActions["Noob Figure"] = function() transformIntoFigure(false,"Noob Figure") end
   MorphActions.Gloombat = transformIntoGloombat
   MorphActions.Rush = transformIntoRush
   MorphActions.Ambush = transformIntoAmbush
@@ -4770,7 +4832,7 @@ local vMorphIcons = require(InputTypes.IconContainer).new("Morphs", vMorphs, fal
 vMorphIcons:SetAspectRatio(1.66)
 
 for _, name in ipairs({
-  "Figure", "Krampus Figure", "Gloombat", "Rush", "Ambush", "Seek", "Snow Seek", "Seek Sludge", "Grumble", "Groundskeeper",
+  "Figure", "Krampus Figure", "John Doe Figure", "Noob Figure", "Gloombat", "Rush", "Ambush", "Seek", "Snow Seek", "Seek Sludge", "Grumble", "Groundskeeper",
   "Screech", "Eyes", "Halt", "A-60", "A-120", "Dread", "Honcho",
 }) do
 vMorphIcons:AddIcon(name, name, "Entity", name, nil, function()
