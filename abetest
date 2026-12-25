@@ -4815,10 +4815,10 @@ do
 
   MorphActions.Figure = transformIntoFigure
   MorphActions["Krampus Figure"] = function() transformIntoFigure(true) end
-  -- John Doe and Noob use the Krampus Figure rig, including its animations and sounds,
-  -- with their own color palettes applied on top.
-  MorphActions["John Doe Figure"] = function() transformIntoFigure(true,"John Doe Figure") end
-  MorphActions["Noob Figure"] = function() transformIntoFigure(true,"Noob Figure") end
+  -- Use the same regular Figure rig as the John Doe Figure and Noob Figure
+  -- entries in Entities. Their recolors are applied to that shared model.
+  MorphActions["John Doe Figure"] = function() transformIntoFigure(false,"John Doe Figure") end
+  MorphActions["Noob Figure"] = function() transformIntoFigure(false,"Noob Figure") end
   MorphActions.Gloombat = transformIntoGloombat
   MorphActions.Rush = transformIntoRush
   MorphActions.Ambush = transformIntoAmbush
