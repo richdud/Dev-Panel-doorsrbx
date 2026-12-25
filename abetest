@@ -2065,8 +2065,9 @@ do
         local donor = loadRig(figureId,"FigureRig_newer")
         model = model or donor
         if not model then return end
-        local offset = krampus and prepare(model) or nil
-        if not krampus then offset = CFrame.identity end
+        -- Use Figure's own rig-grounding offset for every Figure recolor too.
+        -- This keeps Noob and John Doe's feet on the floor instead of clipping below it.
+        local offset = prepare(model)
         if not offset then
             if donor and donor ~= model then donor:Destroy() end
             model:Destroy()
@@ -3795,13 +3796,10 @@ do
     end
     local function follow()
       humanoid.HipHeight = 2.3
-      if krampus then
-        local leg = humanoid.RigType == Enum.HumanoidRigType.R6 and char:FindFirstChild("Left Leg")
-        local height = root.Size.Y*.5 + humanoid.HipHeight + (leg and leg.Size.Y or 0)
-        figureNew:PivotTo(root.CFrame * CFrame.new(0,-height,0) * rig.offset)
-      else
-        figureNew:PivotTo(root.CFrame)
-      end
+      local leg = humanoid.RigType == Enum.HumanoidRigType.R6 and char:FindFirstChild("Left Leg")
+      local height = root.Size.Y*.5 + humanoid.HipHeight + (leg and leg.Size.Y or 0)
+      -- All Figure morphs use the same floor alignment as the original Figure rig.
+      figureNew:PivotTo(root.CFrame * CFrame.new(0,-height,0) * rig.offset)
     end
     follow()
     rig.start()
