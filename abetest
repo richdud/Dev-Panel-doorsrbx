@@ -3794,11 +3794,11 @@ do
     end
     local figureNew = trackMorphModel(rig.model)
     if krampus and variant then
-      figureNew.Name = variant .. " Krampus Morph"
+      figureNew.Name = variant
     elseif krampus then
       figureNew.Name = "Krampus Figure Morph"
     elseif variant then
-      figureNew.Name = variant .. " Morph"
+      figureNew.Name = variant
     end
     local function follow()
       humanoid.HipHeight = 2.3
