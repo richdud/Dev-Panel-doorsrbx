@@ -3793,7 +3793,9 @@ do
       return
     end
     local figureNew = trackMorphModel(rig.model)
-    if krampus then
+    if krampus and variant then
+      figureNew.Name = variant .. " Krampus Morph"
+    elseif krampus then
       figureNew.Name = "Krampus Figure Morph"
     elseif variant then
       figureNew.Name = variant .. " Morph"
@@ -4813,8 +4815,10 @@ do
 
   MorphActions.Figure = transformIntoFigure
   MorphActions["Krampus Figure"] = function() transformIntoFigure(true) end
-  MorphActions["John Doe Figure"] = function() transformIntoFigure(false,"John Doe Figure") end
-  MorphActions["Noob Figure"] = function() transformIntoFigure(false,"Noob Figure") end
+  -- John Doe and Noob use the Krampus Figure rig, including its animations and sounds,
+  -- with their own color palettes applied on top.
+  MorphActions["John Doe Figure"] = function() transformIntoFigure(true,"John Doe Figure") end
+  MorphActions["Noob Figure"] = function() transformIntoFigure(true,"Noob Figure") end
   MorphActions.Gloombat = transformIntoGloombat
   MorphActions.Rush = transformIntoRush
   MorphActions.Ambush = transformIntoAmbush
