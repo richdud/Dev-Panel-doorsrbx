@@ -945,11 +945,11 @@ local function dressSnowSeek(asset)
     -- Use a separate pupil so it is centered instead of relying on an off-center texture.
     local pupil = Instance.new("Part")
     pupil.Name, pupil.Shape = "CenteredPupil", Enum.PartType.Ball
-    pupil.Size = Vector3.new(width*.18,width*.22,width*.045)
+    pupil.Size = Vector3.new(width*.25,width*.32,width*.075)
     pupil.Color, pupil.Material = Color3.fromRGB(18,12,14),Enum.Material.SmoothPlastic
     pupil.Massless = true
     pupil.CanTouch, pupil.CanCollide, pupil.CanQuery, pupil.CastShadow = false,false,false,false
-    local pupilOffset = face*CFrame.new(0,0,-width*.108)
+    local pupilOffset = face*CFrame.new(0,0,-width*.17)
     pupil.CFrame = base*pupilOffset
     pupil.Parent = group
     local pupilWeld = Instance.new("Weld")
