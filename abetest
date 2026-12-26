@@ -1406,9 +1406,13 @@ local function loadVariantDonor(kind)
             if donor then break end
         end
         if not donor then for _,object in ipairs(objects) do object:Destroy() end return nil end
-        if donor.Parent then donor=donor:Clone() end
+        -- Clone even when the loaded asset is an unparented top-level object.
+        -- The temporary objects are destroyed immediately after the clone is made.
+        local donorClone=donor:Clone()
         for _,object in ipairs(objects) do object:Destroy() end
-        return donor,function() if donor and donor.Parent then donor:Destroy() end end
+        return donorClone,function()
+            if donorClone and donorClone.Parent then donorClone:Destroy() end
+        end
     end
     local replicated=game:GetService("ReplicatedStorage")
     local entities=replicated:FindFirstChild("Entities")
@@ -4909,7 +4913,17 @@ do
       prepareVariantRig(morph,rootPart)
       local idleTrack,moveTrack=loadVariantTracks(morph)
       if idleTrack then idleTrack:Play(0.2) end
-      playAllSoundsInModel(morph)
+      local footsteps={}
+      for _,sound in ipairs(morph:GetDescendants()) do
+        if sound:IsA("Sound") then
+          local soundName=sound.Name:lower()
+          if soundName:find("step",1,true) or soundName:find("foot",1,true) then
+            sound.Looped=true
+            sound:Stop()
+            table.insert(footsteps,sound)
+          end
+        end
+      end
 
       local RunService=game:GetService("RunService")
       local renderConnection,runningConnection
@@ -4940,6 +4954,13 @@ do
         else
           if moveTrack and moveTrack.IsPlaying then moveTrack:Stop(0.2) end
           if idleTrack and not idleTrack.IsPlaying then idleTrack:Play(0.2) end
+        end
+        for _,sound in ipairs(footsteps) do
+          if speed>=1 then
+            if not sound.IsPlaying then sound:Play() end
+          elseif sound.IsPlaying then
+            sound:Stop()
+          end
         end
       end
       follow()
